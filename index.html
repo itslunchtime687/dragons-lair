@@ -483,7 +483,7 @@ function resolveSwitches(def, grid, w) {
     const x = i % w, y = (i / w) | 0;
     if (c === 'p') { paws.push(Object.assign({ x, y, kind: 'p' }, (def.paws || [])[pi++] || {})); }
     if (c === 'r') { paws.push(Object.assign({ x, y, kind: 'r' }, (def.tugs || [])[ri++] || {})); }
-    if (c === 'z') { const cfg = (def.cushions || [])[zi++] || {}; cushions.push({ x, y, gates: cfg.gates || allGates, all: !cfg.gates && !!def.chapter }); /* road-trip floors: a bed works every cat door; the original lair keeps its own wiring */ }
+    if (c === 'z') { const cfg = (def.cushions || [])[zi++] || {}; cushions.push({ x, y, gates: cfg.gates || allGates, all: !cfg.gates }); /* a bed works every cat door, wherever a revolving block has carried it */ }
   });
   return { paws, cushions };
 }
@@ -563,7 +563,7 @@ const LEVELS = {
    "#%#####=###,#",
    "#%#~#>~~~)#,#",
    "#%#####~#~#,#",
-   "#z~(~(~>+)#,#",
+   "#%~(~(~>~)#,#",
    "#%#~#~#~###,#",
    "#p~(#)~(~~~r#",
    "#%#####=###,#",
@@ -763,7 +763,7 @@ const LEVELS = {
    "#%#####=###,#",
    "#%#(~)~(~~#,#",
    "#%#~#~#####,#",
-   "#z~<~)~)~(~r#",
+   "#z~<~)~)~(~,#",
    "#%#~#+#~#~#,#",
    "#p~~~(~(~~#,#",
    "#%#=#######,#",
@@ -790,11 +790,6 @@ const LEVELS = {
    "............."
   ],
   "paws": [
-   {
-    "gear": "C"
-   }
-  ],
-  "tugs": [
    {
     "gear": "C"
    }
@@ -879,12 +874,12 @@ const LEVELS = {
    "#%#=#########,#",
    "#%#(~>~(#(~)#,#",
    "#%#~#~#~#~###,#",
-   "#z~(#<#~~>~(#,#",
-   "#%#~#+#~#~###,#",
+   "#z~(#>+~~>~(#,#",
+   "#%#~#~#~#~###,#",
    "#p~~~)~(#(#(~r#",
    "#%#~#####~#~#,#",
-   "#%#>~>#~#)#(#,#",
-   "#%###=#######,#",
+   "#%#>~>#~#)#~#,#",
+   "#%###=#####=#,#",
    "#..G.o.G....R.#",
    "#.............#",
    "#U...J..n.....#",
@@ -903,7 +898,7 @@ const LEVELS = {
    "...............",
    ".....C.C.D.A...",
    "...............",
-   ".........C.D...",
+   ".........C.....",
    "...............",
    "...D...C.......",
    "...............",
@@ -918,11 +913,6 @@ const LEVELS = {
     "chunk": 0
    }
   ],
-  "tugs": [
-   {
-    "gear": "A"
-   }
-  ],
   "chunks": [
    {
     "x": 4,
@@ -932,7 +922,12 @@ const LEVELS = {
     ]
    }
   ],
-  "par": 9
+  "par": 9,
+  "tugs": [
+   {
+    "gear": "A"
+   }
+  ]
  },
  "A1": {
   "name": "Dusty Attic",
@@ -1030,9 +1025,9 @@ const LEVELS = {
    "#%#####=#####,#",
    "#%#(~<~(~)~<#,#",
    "#%#~###~#~###,#",
-   "#p~(#(#(~(#)~r#",
+   "#p+(#(#(~(#)~r#",
    "#%#~#~#~#~#~#,#",
-   "#%#)~)+(~<~<#,#",
+   "#%#)~)~(~<~<#,#",
    "#%#~#~#~#~###,#",
    "#z~)#~~)~(~>#,#",
    "#%###=#######,#",
@@ -1793,7 +1788,9 @@ function solve(def, startCh, goal, inv = {}, limit = 3e6, opts = {}) {
           if ((ch === 'p' || ch === 'z' || (ch === 'r' && pip)) && (opts.dragon || E.catPath(s.g, w, h, s.x, s.y, dx, dy, walk))) {
             const t = { ...s, g: s.g.slice(), par: s };
             if (ch === 'p' || ch === 'r') { const pw = paws.find(p => p.x === dx && p.y === dy); const ck = pw.chunk !== undefined ? chunks[pw.chunk] : null; if (!ck || !E.inChunk(ck, s.x, s.y)) { E.pawEffect(t.g, w, pw, chunks, groups); t.act = (ch === 'p' ? 'MEL@' : 'PIP@') + dx + ',' + dy; acts.push(t); } }
-            else { const ci = cushions.findIndex(c2 => c2.x === dx && c2.y === dy); if (ci !== s.ai && !cushions.some((c2, k) => k !== ci && c2.gates.some(([gx, gy]) => gx === s.x && gy === s.y))) { E.setCushion(t.g, w, cushions, ci); t.ai = ci; t.act = 'AIL@' + dx + ',' + dy; acts.push(t); } }
+            else { const ci = cushions.findIndex(c2 => c2.x === dx && c2.y === dy);
+              if (ci !== s.ai && !cushions.some((c2, k) => k !== ci && c2.gates.some(([gx, gy]) => gx === s.x && gy === s.y))) { E.setCushion(t.g, w, cushions, ci); t.ai = ci; t.act = 'AIL@' + dx + ',' + dy; acts.push(t); }
+              else if (ci === s.ai && s.g[s.y * w + s.x] !== '-') { E.setCushion(t.g, w, cushions, -1); t.ai = -1; t.act = 'AIL@' + dx + ',' + dy; acts.push(t); } } // dot on the occupied bed again: off she gets, the door closes
           }
         }
       }
@@ -1929,7 +1926,7 @@ const LEVELS2 = {"c1f1":{"id":"c1f1","chapter":1,"fi":0,"name":"The Carousel Cou
 "c10f4":{"id":"c10f4","chapter":10,"fi":3,"name":"The River Trail","floor":"The Campground · Floor 4","tag":"10-4","theme":"rivertrail","exits":{"d":["__next__"]},
 "intro":"A path along the Hudson where it still runs narrow and fast. Fireflies. Somebody's canoe.","code":null,"trick":null,"josh":false,"boss":false,"map":["#######################","#######################","#######################","###u#######C#######u###","###u#######=#######u###","###u~(~(~<~<~<~>#)#u###","###u#~#~#~#~#~#~#~#u###","###p~>~>~<~<+)#<~(#u###","###u#~#~#~#+#~#~#~#u###","###u~(~<~<~~#>~>~>#u###","###u#~#~#~#~#t###~#u###","###r~<#~~>~<~)~(~>~z###","###,###=#########=#u###","###.......G...L.Q.R.###","###........P........###","###a%.q..s..aH..q.,a###","###########D###########"],"gears":[".......................",".......................",".......................",".......................",".......................",".....C.C.........D.....",".......................",".............C...D.....",".......................",".....D.................",".......................",".............D.D.......",".......................","..........D............",".......................",".......................","......................."],"paws":[{"gear":"C"}],"tugs":[{"gear":"C"}],"chunks":[{"x":6,"y":6,"n":5,"levers":["R"]},{"x":12,"y":4,"n":3,"levers":["Q"]},{"x":14,"y":8,"n":3,"levers":["L"]}],"par":15,"steps":13,"src":"out3/g15.txt"},
 "c10f5":{"id":"c10f5","chapter":10,"fi":4,"name":"The Primitive Sites","floor":"TEAM FLOOR · everyone moves","tag":"10-5","theme":"sites","exits":{"d":["__next__"]},
-"intro":"","code":null,"trick":null,"josh":false,"map":["#############","#...R#C===\\##","#....##t#####","#....##vp===#","##f####~%####","#.........<.#","#.b.O......&#","#...........#","#.....P.....#","######D######"],"units":{"brandi":[6,8,0],"josh":[5,8,0],"mel":[3,8,0],"ail":[8,8,0],"pip":[10,8,0],"ast":[7,7,0]},
+"intro":"","code":null,"trick":null,"josh":false,"map":["#############","#...R#C===\\##","#....##t#####","#....##vp===#","##f#~##~%####","#.........<.#","#.b.O......&#","#...........#","#.....P.....#","######D######"],"units":{"brandi":[6,8,0],"josh":[5,8,0],"mel":[3,8,0],"ail":[8,8,0],"pip":[10,8,0],"ast":[7,7,0]},
 "plates":[{"at":[2,6],"fences":[[2,4]]}],"paws":[{"flip":[[10,5]]}],"chunks":[{"x":9,"y":2,"n":3,"levers":["R"]}],"ropes":[],"team":true,"boss":false,"tips":["Shove the cooler onto the plate and the gate to the old cabin stays open.","The lever in the cabin turns the rock wall on the right. Once is enough.","A cat on the paw switch turns the gold mirror.","Pippin digs out Brandi's spot.","Two breaths from Asteráia: vines, then brazier."],"solution":[["josh","go",5,6],["josh","face",3],["josh","push"],["josh","push"],["josh","go",3,1],["josh","face",1],["josh","act"],["mel","go",8,3],["pip","go",11,7],["pip","face",0],["pip","act"],["pip","go",9,7],["ast","go",7,5],["ast","face",0],["ast","act"],["ast","act"],["brandi","go",11,5],["brandi","face",3],["brandi","laser"]]},
 "c10f6":{"id":"c10f6","chapter":10,"fi":5,"name":"The Fire That Needs No Wood","floor":"The Campground · Floor 6","tag":"10-6","theme":"firering","exits":{"d":["__next__"]},
 "intro":"","code":null,"trick":null,"josh":false,"boss":true,"map":["#######################","#######################","#######################","###u#########C#####u###","###u#########=#####u###","###p~>#>~>#~~<#t~~~u###","###u#~###~#~#######u###","###u~>~(#(~~~>#<~>#u###","###u#~#~#~#+#~#~###u###","###u#)~>#<~(~<~<~>#u###","###u#~#~#~#~#~#~#~#u###","###r~<+<~<~)~<~(~>~z###","###,#=#######=#####u###","###.R.QGL.........G.###","###........P........###","###a%.q.s...aH..q.,a###","###########X###########","###.................###","###......WWWWW......###","###......WWWWW......###","#######################"],"gears":[".......................",".......................",".......................",".......................",".......................",".......................",".......................",".......E.D.............",".......................",".....C.....C...........",".......................","...........E...C.......",".......................",".......E..........C....",".......................",".......................",".......................",".......................",".......................",".......................","......................."],"paws":[{"gear":"D"}],"tugs":[{"flip":[[5,5],[13,11]]}],"chunks":[{"x":12,"y":6,"n":5,"levers":["R"]},{"x":8,"y":4,"n":3,"levers":["Q"]},{"x":6,"y":8,"n":3,"levers":["L"]}],"par":17,"steps":13,"src":"out5/k08.txt (mirrored)"},
@@ -1952,7 +1949,7 @@ const GEAR_WORD = { A: 'teal', B: 'violet', C: 'orange', D: 'blue', E: 'green', 
 const ZONES2 = {};
 const PET_INFO = {
   mel: { name: 'Mel', col: '#f59a3e', blurb: 'Orange. One brain cell. Fastest paws in the family: first to any paw switch. Leaps cat ledges; will not swim.', walk: 'cat' },
-  ail: { name: 'Aileen', col: '#9a8a7a', blurb: 'Tiger-striped and chill. Beds are her job: once she settles, the cat door stays open. Leaps cat ledges; will not swim.', walk: 'cat' },
+  ail: { name: 'Aileen', col: '#9a8a7a', blurb: 'Tiger-striped and chill. Beds are her job: while she naps there, the cat door stays open. Put the dot on the bed again and she comes back. Leaps cat ledges; will not swim.', walk: 'cat' },
   pip: { name: 'Pippin', col: '#c98a4b', blurb: 'Rambunctious scent hound. Swims the flooded tunnels and yanks tug ropes. Cannot climb a cat ledge.', walk: 'dog' },
   ast: { name: 'Asteráia', col: '#ff4fa8', blurb: 'The Star-Born One. Always with Brandi. Follows the laser beam over anything, and lights cold braziers where it ends.', walk: 'dragon' },
 };
@@ -2683,6 +2680,12 @@ function tAct(S, k) {
   if (k === 'ast') return tFire(S);
   if (k === 'pip' && ch === '&') { S.g[i] = '.'; return 'dig'; }
   if (k === 'josh' && ch === 'v') { S.g[i] = '.'; return 'cut'; }
+  if (k === 'josh' && ch === 'O') { // pull: Josh steps back and drags the crate one tile, so a crate can never be wedged for good
+    const bx = u[0] - _E.DX[u[2]], by = u[1] - _E.DY[u[2]], bi = by * S.w + bx;
+    if (bx < 0 || by < 0 || bx >= S.w || by >= S.h || !tCanStand('josh', S.g[bi]) || tAt(S, bx, by)) return 'nopull';
+    const ji = u[1] * S.w + u[0]; if (S.g[ji] !== '.' && S.g[ji] !== 'b') return 'nopull'; // can't drag a crate into a gateway
+    S.g[ji] = 'O'; S.g[i] = S.plates.some(p => p.x === fx && p.y === fy) ? 'b' : '.'; u[0] = bx; u[1] = by; tPlates(S); return 'pull';
+  }
   if (k === 'josh' && ch === 'A') { S.g[i] = '.'; tPlates(S); return 'rope'; }
   if (k === 'josh' && ch === 'S') { // hip toss: over the shoulder onto the tile behind Josh
     const bx = u[0] - _E.DX[u[2]], by = u[1] - _E.DY[u[2]], bi = by * S.w + bx;
@@ -3422,9 +3425,15 @@ const MG = (() => {
       while (qi < q.length) { const [p, m] = q[qi++]; if (p === bed && m === full) { const path = []; let k = key(p, m); while (prev.get(k)) { const pr = prev.get(k); path.unshift(pr.d); k = pr.k; } return path; }
         for (let d = 0; d < 4; d++) { const [np, nm] = slide(p, d, m); if (np === p && nm === m) continue; const k = key(np, nm); if (!prev.has(k)) { prev.set(k, { k: key(p, m), d }); q.push([np, nm]); } } }
       return null; }
+    function safe() { // every spot Mel can slide to must still lead to a win (no corner he can never get out of)
+      const full = (1 << K) - 1, key = (p, m) => p * 16 + m, seen = new Map([[key(start, 0), 0]]), st = [[start, 0]], back = [[]]; let wins = [];
+      for (let i = 0; i < st.length; i++) { const [p, m] = st[i]; if (p === bed && m === full) { wins.push(i); continue; }
+        for (let d = 0; d < 4; d++) { const [np, nm] = slide(p, d, m); if (np === p && nm === m) continue; const k = key(np, nm); let j = seen.get(k); if (j === undefined) { j = st.length; seen.set(k, j); st.push([np, nm]); back.push([]); } back[j].push(i); } }
+      const ok = new Uint8Array(st.length), q = wins.slice(); q.forEach(i => ok[i] = 1); while (q.length) { const j = q.pop(); for (const i of back[j]) if (!ok[i]) { ok[i] = 1; q.push(i); } }
+      return ok.every(v => v); }
     function gen() { const t0 = performance.now(), want = 9 + lvl; let best = null;
-      while (performance.now() - t0 < 700) { rock = new Array(N * N).fill(false); const dens = .1 + R() * .08; for (let i = 0; i < N * N; i++) rock[i] = R() < dens; const freeC = shuffle([...Array(N * N).keys()].filter(i => !rock[i])); if (freeC.length < K + 3) continue;
-        start = freeC[0]; bed = freeC[1]; treats = freeC.slice(2, 2 + K); const p = bfs(start, 0); if (!p) continue; if (!best || p.length > best.p.length) best = { rock, start, bed, treats, p }; if (best.p.length >= want + 4) break; }
+      while (performance.now() - t0 < 700 || (!best && performance.now() - t0 < 6000)) { rock = new Array(N * N).fill(false); const dens = .1 + R() * .08; for (let i = 0; i < N * N; i++) rock[i] = R() < dens; const freeC = shuffle([...Array(N * N).keys()].filter(i => !rock[i])); if (freeC.length < K + 3) continue;
+        start = freeC[0]; bed = freeC[1]; treats = freeC.slice(2, 2 + K); const p = bfs(start, 0); if (!p || !safe()) continue; if (!best || p.length > best.p.length) best = { rock, start, bed, treats, p }; if (best.p.length >= want + 4) break; }
       ({ rock, start, bed, treats } = best); par = best.p.length; }
     const geo = () => { const pad = 8, cs = (W - pad * 2) / N; return { pad, cs }; };
     function go(d) { if (anim || (game && game.won)) return; const [np, nm] = slide(pos, d, got); if (np === pos) { beep(140, .08, 'sawtooth', .02); return; } anim = { from: pos, to: np, t: performance.now(), dur: 60 + 45 * (Math.abs(np % N - pos % N) + Math.abs(((np / N) | 0) - ((pos / N) | 0))), d }; pos = np; got = nm; moves++; hintD = -1; beep(300, .15, 'sine', .03); }
@@ -3910,14 +3919,22 @@ function catBrain(now) {
   } else if (ch === 'z' && held > 800) {
     if (anyBusy) return;
     G.dot.used = true;
-    if (G.ailSit && G.ailSit.x === dot[0] && G.ailSit.y === dot[1]) { if (seq) toast(`${PET_INFO[G.ailSit.k].name} is already on that bed. The cat door is open.`, 2400); return; }
-    if (seq && L.cushions.length === 1 && L.grid.indexOf('+') < 0 && L.grid.indexOf('-') >= 0) { toast('That bed has done its job: the cat door is already open, and it stays open.', 2600); return; }
+    const cushion = L.cushions.find(c2 => c2.x === dot[0] && c2.y === dot[1]), ci = L.cushions.indexOf(cushion);
+    const doorOpen = L.cushions.length === 1 ? (L.grid.indexOf('-') >= 0 && L.grid.indexOf('+') < 0) : !!(G.ailSit && G.ailSit.x === dot[0] && G.ailSit.y === dot[1]);
+    if (doorOpen) { // the dot on an occupied bed again: off she gets, follows the beam home, and the cat door closes
+      const onGate = [[G.px, G.py], ...Object.values(G.fol).map(f => [f.x, f.y])].some(([x, y]) => L.grid[y * L.w + x] === '-');
+      if (onGate) { toast(pick(BARKS.ailBlock)); return; }
+      snap(); setCushion(L.grid, L.w, L.cushions, -1); countMove(); sfx.click();
+      const sitter = G.ailSit && G.fol[G.ailSit.k]; G.ailSit = null;
+      if (sitter) { sitter.pose = 'walk'; goHome(sitter); toast(sitter.kind === 'ail' ? 'Aileen stretches, hops off the bed and strolls back along the beam. The cat door swings shut.' : `${PET_INFO[sitter.kind].name} hops off the bed and trots back. The cat door swings shut.`, 2800); }
+      else toast('The bed is empty now, so the cat door swings shut.', 2400);
+      hintOnce('bedOff', 'Beds work both ways: dot on the bed to open the cat door, dot on it again to close it.'); save(); return;
+    }
     const sitter = G.ailSit && G.fol[G.ailSit.k];
     let c = null;
     if (sitter) { const path = catPath(L.grid, L.w, L.h, sitter.x, sitter.y, dot[0], dot[1], walkOf(sitter.kind)); if (path) c = { f: sitter, path }; }
     if (!c) c = choosePet(['ail', 'mel', 'pip', 'ast'], dot[0], dot[1], true);
     if (!c) { toast(pick(BARKS.ailCant)); return; }
-    const cushion = L.cushions.find(c2 => c2.x === dot[0] && c2.y === dot[1]);
     go(c, { type: 'sit', cushion, speed: c.f.kind === 'ail' ? .0075 : .011, level: G.id });
     toast(c.f.kind === 'ail' ? 'Aileen stretches... and saunters toward the bed.' : `${PET_INFO[c.f.kind].name} heads for the bed.`, 2000);
   } else if (end && end.ch === 't' && held > 500) { // the dragon's brazier: she follows the beam to its end
@@ -4090,7 +4107,7 @@ const needsLight = g => countC(g) > 0 || g.indexOf('t') >= 0;
 function solveNow(goal) {
   const L = G.lv;
   let ai = G.ailSit ? L.cushions.findIndex(c2 => c2.x === G.ailSit.x && c2.y === G.ailSit.y) : -1;
-  if (ai < 0 && isSeq() && L.cushions.length === 1 && L.grid.indexOf('+') < 0 && L.grid.indexOf('-') >= 0) ai = 0; // the cat door stays open once a bed has been used
+  if (ai < 0 && L.cushions.length === 1 && L.grid.indexOf('+') < 0 && L.grid.indexOf('-') >= 0) ai = 0; // the cat door is open (whoever opened it may have gone off to another job)
   let g = goal;
   if (goal === 'GATE') g = findChar(L.grid, L.w, 'X') || findChar(L.grid, L.w, '_');
   return solve(L.def, 'P', g, { key: G.inv.key, mir: G.inv.mir, pip: isSeq() || G.party.pip }, 1.5e6, { grid: L.grid, start: [G.px, G.py], f: G.f, ai, anyPet: isSeq(), dragon: isSeq() });
@@ -4105,7 +4122,7 @@ function describe(s, n = 1) {
   if (isSeq()) {
     if (a.startsWith('AST')) return "Aim so the beam ENDS on the cold brazier — Asteráia follows the beam and lights it.";
     if (a.startsWith('MEL') || a.startsWith('PIP')) { const m = /@(\d+),(\d+)/.exec(a), rope = m && L.grid[+m[2] * L.w + +m[1]] === 'r'; return (rope ? "Aim so the laser dot lands on the tug rope — Pippin swims out and pulls it (Asteráia will, if he's with Josh)." : "Aim so the laser dot lands on the paw switch — an animal runs up the tunnel and pounces on it.") + again; }
-    if (a.startsWith('AIL')) return "Aim so the laser dot lands on the bed — an animal curls up there and the cat door opens for good.";
+    if (a.startsWith('AIL')) return L.grid.indexOf('-') >= 0 ? "Aim so the laser dot lands on the bed again: the animal hops off and the cat door closes." : "Aim so the laser dot lands on the bed: an animal curls up there and the cat door opens.";
   }
   if (a.startsWith('MEL')) return "Aim so the laser dot lands on Mel's paw switch — he'll pounce on it." + again;
   if (a.startsWith('PIP')) return "Aim so the laser dot lands on Pippin's tug rope — he'll swim out and pull." + again;
@@ -5093,15 +5110,18 @@ function resetState() {
 }
 function newGame() { newSlot(G.slot || 1, 0); }
 function continueGame(s) {
-  resetState();
+  resetState(); const refund = { mir: 0, key: 0 };
   for (const id in s.lv) {
     if (!LEVELS[id]) continue;
     const L = getLevel(id), g = s.lv[id].g.split('');
     const same = g.length === L.grid.length && L.grid.every((c, i) => (c === '#') === (g[i] === '#'));
     if (same) { L.grid = g; L.turns = s.lv[id].t || L.turns; }
+    else if (g.length === L.grid.length) { // this floor was redesigned since the save: it starts fresh, so hand back a mirror/key already used on it
+      L.grid.forEach((c, i) => { if (c === 'o' && g[i] !== 'o') refund.mir++; if (c === 'K' && g[i] !== 'K') refund.key++; }); }
   }
   Object.assign(G, { inv: s.inv, notes: s.notes || [], visited: s.visited || {}, hints: s.hints || {}, perfect: s.perfect || {}, glitter: s.glitter || {}, steps: s.steps || 0, elapsed: s.elapsed || 0, hintsUsed: s.hintsUsed || 0, acts: s.acts || 0, lvActs: s.lvActs || {}, party: s.party || G.party, talked: s.talked || {}, howled: s.howled || {},
     gems: s.gems || 0, scales: s.scales || 0, items: s.items || G.items, stats: s.stats || G.stats, flags: s.flags || {}, rescued: s.rescued || [], step: s.step || 0, ch: s.ch, mode: s.mode });
+  if (refund.mir || refund.key) { G.inv = Object.assign({ key: 0, mir: 0, scales: 0 }, G.inv); G.inv.mir += refund.mir; G.inv.key += refund.key; }
   const S = STEPS[G.step];
   if (S && (S.t === 'floor' || S.t === 'prologue') && s.id && LEVELS[s.id]) {
     const L = getLevel(s.id); G.id = s.id; G.lv = L; G.state = 'play';
@@ -6104,7 +6124,7 @@ function floorArrive() {
   }
   if (!def.team && !G.flags.howto) { G.flags.howto = 1; lines.push(
     ['narr', 'HOW THESE FLOORS WORK. Charge the crystal, and light any cold brazier, and the way on opens.'],
-    ['narr', 'Paw switches, beds and tug ropes sit in the pet tunnels down both sides. Rest the laser DOT on one and an animal goes to work it. The coloured ring on a switch matches the gear mirrors it turns.'],
+    ['narr', 'Paw switches, beds and tug ropes sit in the pet tunnels down both sides. Rest the laser DOT on one and an animal goes to work it. The coloured ring on a switch matches the gear mirrors it turns. Every switch can be undone: hit it again.'],
     ['narr', 'A cat ledge stops Pippin. Water stops the cats. Nothing stops Asteráia: she follows the beam itself. End the beam on a cold brazier and she lights it.'],
     ['narr', 'Tap the magnifier at the top to zoom out and see the whole floor, pet tunnels included.']); }
   if (def.josh && !G.talked[G.id] && st.joshMeet) { G.talked[G.id] = 1; lines.push(...st.joshMeet); after = () => toast(`Josh waits by the way out with ${PET_INFO[G.party.josh[0]].name}. Walk up to him to trade animals.`, 4200); }
@@ -6248,7 +6268,7 @@ function renderTeamBar() {
 }
 function teamSelect(k) {
   if (!G.team || !G.team.S.u[k]) return; G.team.cur = k; renderTeamBar(); sfx.ui();
-  const tips = { brandi: 'Brandi: laser ⚡, spins mirrors ✋, presses plates.', josh: 'Josh: shoves crates, throws statues 🥋, cuts rope ⚔️, spins mirrors and levers ✋, presses plates.', mel: 'Mel: leaps cat ledges, pounces paw switches.', ail: 'Aileen: leaps cat ledges, pounces paw switches.', pip: 'Pippin: swims, digs rubble ✋.', ast: 'Asteráia: flies over lava & water, presses plates, breathes fire ✋.' };
+  const tips = { brandi: 'Brandi: laser ⚡, spins mirrors ✋, presses plates.', josh: 'Josh: walks into a crate to shove it, ✋ to pull it back, throws statues 🥋, cuts rope ⚔️, spins mirrors and levers ✋, presses plates.', mel: 'Mel: leaps cat ledges, pounces paw switches.', ail: 'Aileen: leaps cat ledges, pounces paw switches.', pip: 'Pippin: swims, digs rubble ✋.', ast: 'Asteráia: flies over lava & water, presses plates, breathes fire ✋.' };
   toast(tips[k], 2200);
   if (k !== 'brandi' && G.laser) { /* laser stays where Brandi aimed it */ }
 }
@@ -6258,7 +6278,7 @@ function teamMove(d) {
   snapMaybe();
   const r = tMove(S, k, d);
   if (r.moved) { sfx.step(); if (r.pushed) sfx.rumble(); if (r.pad) { G.pawFlash[G.id + ':' + r.pad.x + ',' + r.pad.y] = performance.now(); sfx.click(); toast(pick(BARKS.melPounce)); for (const [fx, fy] of r.pad.flip || []) G.spin[G.id + (fy * S.w + fx)] = performance.now(); } countMove(); }
-  else { sfx.bump(); if (r.bumped === 'O' && k !== 'josh') toast('Only Josh is strong enough to shove that.'); else if (r.bumped === 'S') toast(k === 'josh' ? 'Face it and press ✋ — Josh will throw it over his shoulder.' : 'Too heavy. That needs Josh (✋ to throw).'); else if (r.bumped === 'A') toast(k === 'josh' ? 'A rope. Face it and press ✋ for the sword.' : 'A thick rope. Only Josh\'s sword gets through that.'); }
+  else { sfx.bump(); if (r.bumped === 'O' && k !== 'josh') toast('Only Josh is strong enough to shove (or pull) that.'); else if (r.bumped === 'S') toast(k === 'josh' ? 'Face it and press ✋ — Josh will throw it over his shoulder.' : 'Too heavy. That needs Josh (✋ to throw).'); else if (r.bumped === 'A') toast(k === 'josh' ? 'A rope. Face it and press ✋ for the sword.' : 'A thick rope. Only Josh\'s sword gets through that.'); }
   syncTeamUnits(); teamCheck();
 }
 let lastSnapT = 0; function snapMaybe() { const now = performance.now(); if (now - lastSnapT > 400) { snap(); lastSnapT = now; } }
@@ -6275,6 +6295,8 @@ function teamAct() {
   else if (r === 'rope') { sfx.trick(); toast(pick(['⚔️ One clean cut. Somewhere a gate drops open.', '⚔️ The rope parts like it was never there.', '⚔️ Josh doesn\'t even look at the rope as he cuts it.']), 2400, 'good'); }
   else if (r === 'throw') { sfx.rumble(); glitterBurst(S.u.josh[0] - DX[S.u.josh[2]], S.u.josh[1] - DY[S.u.josh[2]], 12); toast(pick(['🥋 Grip, hip in, and OVER. Textbook harai goshi.', '🥋 Josh hip-tosses it over his shoulder. It lands with a THUD.', '🥋 Ippon. The judges would give it to him.', '🥋 Brandi: "...I need a moment."']), 2600, 'good'); }
   else if (r === 'nothrow') { toast('No room behind Josh to throw it. He needs a clear tile at his back.', 2600); return; }
+  else if (r === 'pull') { sfx.rumble(); syncTeamUnits(); toast(pick(['💪 Josh digs in his heels and drags the crate back a step.', '💪 One heave. The crate scrapes back toward him.']), 2200, 'good'); }
+  else if (r === 'nopull') { toast('No room behind Josh to step back. He needs a clear tile at his back to pull.', 2600); return; }
   else if (r === 'rot') sfx.click();
   else if (r === 'gear') sfx.click();
   else if (r === 'lever') { sfx.rumble(); const ci = G.lv.chunks.findIndex(c => c.levers.includes(cell(S.u[k][0] + DX[S.u[k][2]], S.u[k][1] + DY[S.u[k][2]]))); G.lv.turns[ci] = (G.lv.turns[ci] + 1) % 4; }
