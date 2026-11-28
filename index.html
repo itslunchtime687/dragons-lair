@@ -2760,7 +2760,8 @@ const MG = (() => {
     cv.addEventListener('pointermove', e => { if (!game || game.won || !game.move) return; const p = pos(e); game.move(p.x, p.y, e); });
     window.addEventListener('pointerup', e => { if (!game || game.won || !game.up) return; const p = pos(e); game.up(p.x, p.y, e); });
     window.addEventListener('keydown', e => { if (!root.classList.contains('show') || !game || !game.key) return; game.key(e); });
-    window.addEventListener('resize', () => { if (root.classList.contains('show')) size(); });
+    const reSize = () => { if (root.classList.contains('show')) [0, 120, 400, 900].forEach(ms => setTimeout(size, ms)); }; // same rotation fix for the mini-games
+    window.addEventListener('resize', reSize); window.addEventListener('orientationchange', reSize); if (window.visualViewport) visualViewport.addEventListener('resize', reSize);
   }
   const QUIPS = ['🐈 Mel is "helping" by sitting on the puzzle.', '🐅 Aileen watches. Aileen judges. Aileen approves, probably.', '🐕 Pippin has sniffed every piece and found them all acceptable.', '🐉 Asteráia offers to simply burn the door down. (No.)', '🗡️ Josh: "Take your time. I\'ll guard the snacks."', '🐈 Mel has knocked something off something.', '🐉 Asteráia exhales a small, encouraging smoke ring.', '🐕 Pippin believes in you with his whole chest.'];
   let chatT = 0; function chat(msg) { const el = root.querySelector('#mgChat'); if (!el) return; el.textContent = msg || pickR(QUIPS); chatT = performance.now(); }
@@ -6540,6 +6541,16 @@ function resize() {
   if (G.lv) snapCamera();
 }
 window.addEventListener('resize', resize);
+// Phones report a rotation before the page has finished re-laying itself out, so the first resize can read the OLD size and
+// leave the canvas and camera stuck on a corner. Re-measure whenever the play area itself changes size, and again a little
+// after any rotation, until the measurement settles.
+function resizeIfChanged() { const r = $('stage').getBoundingClientRect(); if (Math.abs(r.width - CW) > .5 || Math.abs(r.height - CH) > .5) resize(); else if (G.lv) snapCamera(); }
+function afterRotate() { [60, 200, 450, 900, 1500].forEach(ms => setTimeout(resizeIfChanged, ms)); }
+window.addEventListener('orientationchange', afterRotate);
+window.addEventListener('resize', afterRotate);
+if (window.visualViewport) visualViewport.addEventListener('resize', afterRotate);
+if (window.ResizeObserver) new ResizeObserver(() => resizeIfChanged()).observe($('stage'));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) afterRotate(); });
 // iPhone/iPad only unlock audio on touchend/click/keydown, so listen for all of them
 ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(ev => window.addEventListener(ev, () => SND.unlock(), { capture: true, passive: true }));
 SND.onState(() => syncSound());
